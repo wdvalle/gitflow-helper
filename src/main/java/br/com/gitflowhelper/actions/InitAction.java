@@ -51,6 +51,11 @@ public class InitAction extends BaseAction {
     //invoked by InitDialog
     public void doOKAction(Project project, String mainField, String developField, String featureField,
                            String releaseField, String hotfixField) {
+        doOKAction(project, mainField, developField, featureField, releaseField, hotfixField, "");
+    }
+
+    public void doOKAction(Project project, String mainField, String developField, String featureField,
+                           String releaseField, String hotfixField, String versionTagField) {
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             setLoading(true, project);
             try {
@@ -82,6 +87,7 @@ public class InitAction extends BaseAction {
         String featurePrefix = normalizePrefix(getFeaturePrefix(project));
         String releasePrefix = normalizePrefix(getReleasePrefix(project));
         String hotfixPrefix  = normalizePrefix(getHotfixPrefix(project));
+        String versionTagPrefix = getVersionTagPrefix(project);
 
         List<GitRepository> repositories = getRepositories(project);
 
@@ -301,6 +307,15 @@ public class InitAction extends BaseAction {
                             GitCommand.CONFIG,
                             "gitflow.prefix.hotfix",
                             hotfixPrefix
+                    )
+            );
+
+            results.add(
+                    executor.execute(
+                            root,
+                            GitCommand.CONFIG,
+                            "gitflow.prefix.versiontag",
+                            versionTagPrefix != null ? versionTagPrefix.trim() : ""
                     )
             );
 
