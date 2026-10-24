@@ -274,6 +274,10 @@
     <change-notes>
         <![CDATA[
             <ul>
+                <li><b>2.11.0</b></li>
+                <ul>
+                    <li><strong>Tasks:Uses gitflow.prefix.versiontag.</li>
+                </ul>
                 <li><b>2.10.3</b></li>
                 <ul>
                     <li><strong>Tasks:</strong>NPE in TasksToolWindowPanel.</li>
