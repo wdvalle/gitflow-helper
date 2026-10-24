@@ -72,6 +72,13 @@ public abstract class BaseAction extends AnAction /*implements PropertyChangeLis
     public String getHotfixPrefix(Project project) {
         return GitFlowSettingsService.getInstance(project).getHotfixPrefix();
     }
+    public String getVersionTagPrefix(Project project) {
+        if (project == null || project.isDisposed()) {
+            return "";
+        }
+        GitFlowSettingsService service = GitFlowSettingsService.getInstance(project);
+        return service != null ? service.getVersionTagPrefix() : "";
+    }
     public String getBranchName(Project project) {
         return ActionParamsService.getBranchName(project);
     }

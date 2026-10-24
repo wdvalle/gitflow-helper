@@ -30,13 +30,41 @@ public class ReleaseFinishAction extends BaseAction {
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             setLoading(true, true, project);
             try {
+                List<String> tagNames = new ArrayList<>();
+                for (GitRepository repository : getRepositories(project)) {
+                    String branch = repository.getCurrentBranchName();
+                    if (branch != null) {
+                        String tag = getTagName(project, branch);
+                        if (!tag.isEmpty() && !tagNames.contains(tag)) {
+                            tagNames.add(tag);
+                        }
+                    }
+                }
+
                 releaseFinish(project, true, true, true);
-                NotificationUtil.showGitFlowSuccessNotification(project, "Success", "Release finished and tag pushed successfully.");
+
+                String tagInfo = !tagNames.isEmpty() ? String.join("', '", tagNames) : "";
+                String message = !tagInfo.isEmpty()
+                        ? String.format("Release finished and tag '%s' pushed successfully.", tagInfo)
+                        : "Release finished and tag pushed successfully.";
+                NotificationUtil.showGitFlowSuccessNotification(project, "Success", message);
             } catch (GitException ex) {
                 NotificationUtil.showGitFlowErrorNotification(project, "Error", ex.getGitResult().getProcessMessage());
             }
             setLoading(false, project);
         });
+    }
+
+    public String getTagName(Project project, String branchName) {
+        if (branchName == null) return "";
+        String releaseName = branchName.contains("/")
+                ? branchName.substring(branchName.indexOf("/") + 1)
+                : branchName;
+        String prefix = getVersionTagPrefix(project);
+        if (prefix != null && !prefix.trim().isEmpty()) {
+            return prefix.trim() + releaseName;
+        }
+        return releaseName;
     }
 
     @Override
@@ -60,10 +88,10 @@ public class ReleaseFinishAction extends BaseAction {
         GitExecutor executor = new GitExecutor(project);
 
         for (GitRepository repository : getRepositories(project)) {
-            String releaseName = repository.getCurrentBranchName().substring(
-                    repository.getCurrentBranchName().indexOf("/")+1
-            );
             String releaseBranch = repository.getCurrentBranchName();
+            if (releaseBranch == null) continue;
+
+            String tagName = getTagName(project, releaseBranch);
             String tagMessage = String.format("Merge branch '%s' into %s", releaseBranch, getMainBranch(project));
 
             VirtualFile root = repository.getRoot();
@@ -100,7 +128,7 @@ public class ReleaseFinishAction extends BaseAction {
                                 root,
                                 GitCommand.TAG,
                                 "-a",
-                                releaseName,
+                                tagName,
                                 "-m",
                                 tagMessage
                         )
@@ -143,7 +171,7 @@ public class ReleaseFinishAction extends BaseAction {
                 );
 
                 results.add(
-                        executor.execute(root, GitCommand.PUSH, REMOTE, releaseName)
+                        executor.execute(root, GitCommand.PUSH, REMOTE, tagName)
                 );
             }
 

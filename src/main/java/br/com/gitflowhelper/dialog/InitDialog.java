@@ -14,11 +14,12 @@ public class InitDialog extends DialogWrapper {
     private final GridBagConstraints gbc = new GridBagConstraints();
     private int row = 0;
 
-    private final JTextField mainField    = new JTextField("main");
-    private final JTextField developField = new JTextField("develop");
-    private final JTextField featureField = new JTextField("feature/");
-    private final JTextField releaseField = new JTextField("release/");
-    private final JTextField hotfixField  = new JTextField("hotfix/");
+    private final JTextField mainField       = new JTextField("main");
+    private final JTextField developField    = new JTextField("develop");
+    private final JTextField featureField    = new JTextField("feature/");
+    private final JTextField releaseField    = new JTextField("release/");
+    private final JTextField hotfixField     = new JTextField("hotfix/");
+    private final JTextField versionTagField = new JTextField("");
 
     private JPanel panel = new JPanel(new GridBagLayout());
     private Project project;
@@ -39,7 +40,7 @@ public class InitDialog extends DialogWrapper {
         gbc.fill = GridBagConstraints.HORIZONTAL;
         gbc.weightx = 1.0;
 
-        panel.setPreferredSize(new Dimension(300, 200));
+        panel.setPreferredSize(new Dimension(300, 240));
 
         addRow("Main branch:", mainField);
         addRow("Develop branch:", developField);
@@ -47,6 +48,7 @@ public class InitDialog extends DialogWrapper {
         addRow("Feature prefix:", featureField);
         addRow("Release prefix:", releaseField);
         addRow("Hotfix prefix:", hotfixField);
+        addRow("Version tag prefix:", versionTagField);
 
         return panel;
     }
@@ -59,8 +61,17 @@ public class InitDialog extends DialogWrapper {
         settings.setFeaturePrefix(featureField.getText());
         settings.setReleasePrefix(releaseField.getText());
         settings.setHotfixPrefix(hotfixField.getText());
+        settings.setVersionTagPrefix(versionTagField.getText());
 
-        this.initAction.doOKAction(project, mainField.getText(),  developField.getText(), featureField.getText(), releaseField.getText(), hotfixField.getText());
+        this.initAction.doOKAction(
+                project,
+                mainField.getText(),
+                developField.getText(),
+                featureField.getText(),
+                releaseField.getText(),
+                hotfixField.getText(),
+                versionTagField.getText()
+        );
 
         super.doOKAction();
     }
@@ -97,4 +108,11 @@ public class InitDialog extends DialogWrapper {
 
         row++;
     }
+
+    public JTextField getMainField() { return mainField; }
+    public JTextField getDevelopField() { return developField; }
+    public JTextField getFeatureField() { return featureField; }
+    public JTextField getReleaseField() { return releaseField; }
+    public JTextField getHotfixField() { return hotfixField; }
+    public JTextField getVersionTagField() { return versionTagField; }
 }

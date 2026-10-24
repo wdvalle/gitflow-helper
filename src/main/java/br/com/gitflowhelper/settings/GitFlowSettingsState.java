@@ -7,6 +7,7 @@ public class GitFlowSettingsState {
     private String featurePrefix = "feature";
     private String releasePrefix = "release";
     private String hotfixPrefix  = "hotfix";
+    private String versionTagPrefix = "";
 
     private String mainBranch;
     private String developBranch;
@@ -45,6 +46,9 @@ public class GitFlowSettingsState {
 
     public String getHotfixPrefix()  { return hotfixPrefix; }
     public void setHotfixPrefix(String v)  { this.hotfixPrefix = v; }
+
+    public String getVersionTagPrefix() { return versionTagPrefix; }
+    public void setVersionTagPrefix(String v) { this.versionTagPrefix = v; }
 
     public String getMainBranch()    { return mainBranch; }
     public void setMainBranch(String v)    { this.mainBranch = v; }
@@ -170,6 +174,7 @@ public class GitFlowSettingsState {
                 "featurePrefix='" + featurePrefix + '\'' +
                 ", releasePrefix='" + releasePrefix + '\'' +
                 ", hotfixPrefix='" + hotfixPrefix + '\'' +
+                ", versionTagPrefix='" + versionTagPrefix + '\'' +
                 ", mainBranch='" + mainBranch + '\'' +
                 ", developBranch='" + developBranch + '\'' +
                 ", showDetails=" + showDetails +
@@ -189,6 +194,7 @@ public class GitFlowSettingsState {
         return Objects.equals(featurePrefix, that.featurePrefix) &&
                 Objects.equals(releasePrefix, that.releasePrefix) &&
                 Objects.equals(hotfixPrefix, that.hotfixPrefix) &&
+                Objects.equals(versionTagPrefix, that.versionTagPrefix) &&
                 Objects.equals(mainBranch, that.mainBranch) &&
                 Objects.equals(developBranch, that.developBranch) &&
                 Objects.equals(showDetails, that.showDetails) &&
@@ -202,7 +208,7 @@ public class GitFlowSettingsState {
 
     @Override
     public int hashCode() {
-        return Objects.hash(featurePrefix, releasePrefix, hotfixPrefix, mainBranch,
+        return Objects.hash(featurePrefix, releasePrefix, hotfixPrefix, versionTagPrefix, mainBranch,
                 developBranch, showDetails, integrateWithTasks,
                 selectedRepositories, repoCiEntries, preferredUsername,
                 logFontFamily, logFontSize);

@@ -35,15 +35,48 @@ public class HotfixFinishAction extends BaseAction {
             ApplicationManager.getApplication().executeOnPooledThread(() -> {
                 setLoading(true, true, project);
                 try {
+                    List<String> tagNames = new ArrayList<>();
+                    for (GitRepository repository : getRepositories(project)) {
+                        GitLocalBranch currentBranch = repository.getCurrentBranch();
+                        if (currentBranch != null) {
+                            String tag = getTagName(project, currentBranch.getName());
+                            if (!tag.isEmpty() && !tagNames.contains(tag)) {
+                                tagNames.add(tag);
+                            }
+                        }
+                    }
+
                     hotfixFinish(project, true, true, true);
                     doFinishTask(finishTask, project);
-                    NotificationUtil.showGitFlowSuccessNotification(project, "Success", "Hotfix finished and tag pushed successfully.");
+
+                    String tagInfo = !tagNames.isEmpty() ? String.join("', '", tagNames) : "";
+                    String message = !tagInfo.isEmpty()
+                            ? String.format("Hotfix finished and tag '%s' pushed successfully.", tagInfo)
+                            : "Hotfix finished and tag pushed successfully.";
+                    NotificationUtil.showGitFlowSuccessNotification(project, "Success", message);
                 } catch (GitException ex) {
                     NotificationUtil.showGitFlowErrorNotification(project, "Error", ex.getGitResult().getProcessMessage());
                 }
                 setLoading(false, project);
             });
         }
+    }
+
+    public String getTagName(Project project, String branchName) {
+        if (branchName == null) return "";
+        String hotfixPrefix = getHotfixPrefix(project);
+        if (StringUtil.isEmpty(hotfixPrefix)) {
+            hotfixPrefix = "hotfix/";
+        }
+        String baseName = branchName.startsWith(hotfixPrefix)
+                ? branchName.substring(hotfixPrefix.length())
+                : (branchName.contains("/") ? branchName.substring(branchName.indexOf("/") + 1) : branchName);
+
+        String prefix = getVersionTagPrefix(project);
+        if (prefix != null && !prefix.trim().isEmpty()) {
+            return prefix.trim() + baseName;
+        }
+        return baseName;
     }
 
     @Override
@@ -92,7 +125,7 @@ public class HotfixFinishAction extends BaseAction {
                 );
             }
 
-            String tagName = hotfixName.substring(hotfixPrefix.length());
+            String tagName = getTagName(project, hotfixName);
 
             // 1️⃣ checkout main
             results.add(

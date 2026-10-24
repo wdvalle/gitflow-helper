@@ -73,6 +73,9 @@ public final class GitFlowSettingsService
     public String getHotfixPrefix() { return state.getHotfixPrefix(); }
     public void setHotfixPrefix(String v) { state.setHotfixPrefix(v); notifySettingsChanged(); }
 
+    public String getVersionTagPrefix() { return state.getVersionTagPrefix(); }
+    public void setVersionTagPrefix(String v) { state.setVersionTagPrefix(v); notifySettingsChanged(); }
+
     public String getMainBranch()    { return state.getMainBranch(); }
     public void setMainBranch(String v) { state.setMainBranch(v); notifySettingsChanged(); }
 
