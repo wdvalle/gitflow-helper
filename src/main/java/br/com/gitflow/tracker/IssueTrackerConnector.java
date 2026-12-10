@@ -2,7 +2,9 @@ package br.com.gitflow.tracker;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 
 public abstract class IssueTrackerConnector {
     protected final String baseUrl;
@@ -26,6 +28,15 @@ public abstract class IssueTrackerConnector {
     public String getUserId(String username) {
         return username;
     }
+    /**
+     * URL-encodes a single path segment or query value (spaces become %20),
+     * so values such as issue keys or user names cannot change the request path.
+     */
+    protected static String encodePathSegment(String value) {
+        if (value == null) return "";
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
     public String issueToJson(IssueResponse issue) {
         return gson.toJson(issue);
     }

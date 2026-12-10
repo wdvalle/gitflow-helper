@@ -21,14 +21,14 @@ public class RedmineConnector extends IssueTrackerConnector {
 
     @Override
     public boolean startIssue(String issueId) {
-        return putRequest("/issues/" + issueId + ".json", "{\"issue\":{\"status_id\":2, \"notes\":\"Issue started via GitFlow Helper\"}}");
+        return putRequest("/issues/" + encodePathSegment(issueId) + ".json", "{\"issue\":{\"status_id\":2, \"notes\":\"Issue started via GitFlow Helper\"}}");
     }
 
     @Override
     public String getUserId(String username) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/users.json?name=" + username))
+                    .uri(URI.create(this.baseUrl + "/users.json?name=" + encodePathSegment(username)))
                     .header("Authorization", getBasicAuthHeader())
                     .GET()
                     .build();
@@ -61,22 +61,26 @@ public class RedmineConnector extends IssueTrackerConnector {
             if (userId.matches("\\d+")) {
                 body = "{\"issue\":{\"assigned_to_id\":" + userId + "}}";
             } else {
-                body = "{\"issue\":{\"assigned_to_id\":\"" + user + "\"}}";
+                JsonObject issue = new JsonObject();
+                issue.addProperty("assigned_to_id", user);
+                JsonObject root = new JsonObject();
+                root.add("issue", issue);
+                body = gson.toJson(root);
             }
         }
-        return putRequest("/issues/" + issueId + ".json", body);
+        return putRequest("/issues/" + encodePathSegment(issueId) + ".json", body);
     }
 
     @Override
     public boolean closeIssue(String issueNumber, String issueId) {
-        return putRequest("/issues/" + issueNumber + ".json", "{\"issue\":{\"status_id\":3, \"notes\":\"Issue closed via GitFlow Helper\"}}");
+        return putRequest("/issues/" + encodePathSegment(issueNumber) + ".json", "{\"issue\":{\"status_id\":3, \"notes\":\"Issue closed via GitFlow Helper\"}}");
     }
 
     @Override
     public IssueResponse getIssue(String issueId) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/issues/" + issueId + ".json"))
+                    .uri(URI.create(this.baseUrl + "/issues/" + encodePathSegment(issueId) + ".json"))
                     .header("Authorization", getBasicAuthHeader())
                     .GET()
                     .build();

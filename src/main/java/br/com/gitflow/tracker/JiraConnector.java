@@ -57,18 +57,18 @@ public class JiraConnector extends IssueTrackerConnector {
                 "in progress", "in dev", "in development", "start", "doing",
                 "em andamento", "em desenvolvimento", "desenvolvimento", "start progress"
         }, "21");
-        return postRequest("/rest/api/3/issue/" + issueId + "/transitions", "{\"transition\":{\"id\":\"" + transitionId + "\"}}");
+        return postRequest("/rest/api/3/issue/" + encodePathSegment(issueId) + "/transitions", transitionBody(transitionId));
     }
 
     @Override
     public boolean assignIssue(String issueId, String user) {
         if (user == null || user.isBlank()) {
-            return putRequest("/rest/api/3/issue/" + issueId + "/assignee", "{\"accountId\":null}");
+            return putRequest("/rest/api/3/issue/" + encodePathSegment(issueId) + "/assignee", "{\"accountId\":null}");
         }
         String accountId = getUserId(user);
         JsonObject body = new JsonObject();
         body.addProperty("accountId", accountId);
-        return putRequest("/rest/api/3/issue/" + issueId + "/assignee", gson.toJson(body));
+        return putRequest("/rest/api/3/issue/" + encodePathSegment(issueId) + "/assignee", gson.toJson(body));
     }
 
     @Override
@@ -77,14 +77,14 @@ public class JiraConnector extends IssueTrackerConnector {
                 "done", "closed", "close", "resolve", "resolved", "complete",
                 "completed", "fechado", "concluído", "concluido", "resolvido", "finalizado"
         }, "31");
-        return postRequest("/rest/api/3/issue/" + issueId + "/transitions", "{\"transition\":{\"id\":\"" + transitionId + "\"}}");
+        return postRequest("/rest/api/3/issue/" + encodePathSegment(issueId) + "/transitions", transitionBody(transitionId));
     }
 
     @Override
     public IssueResponse getIssue(String issueId) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/rest/api/3/issue/" + issueId))
+                    .uri(URI.create(this.baseUrl + "/rest/api/3/issue/" + encodePathSegment(issueId)))
                     .header("Authorization", getAuthHeader())
                     .header("Accept", "application/json")
                     .GET()
@@ -230,10 +230,18 @@ public class JiraConnector extends IssueTrackerConnector {
         }
     }
 
+    private String transitionBody(String transitionId) {
+        JsonObject transition = new JsonObject();
+        transition.addProperty("id", transitionId);
+        JsonObject body = new JsonObject();
+        body.add("transition", transition);
+        return gson.toJson(body);
+    }
+
     private String findTransitionId(String issueId, String[] targetKeywords, String fallbackId) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/rest/api/3/issue/" + issueId + "/transitions"))
+                    .uri(URI.create(this.baseUrl + "/rest/api/3/issue/" + encodePathSegment(issueId) + "/transitions"))
                     .header("Authorization", getAuthHeader())
                     .header("Accept", "application/json")
                     .GET()
