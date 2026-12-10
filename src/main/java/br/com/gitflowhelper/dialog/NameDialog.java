@@ -14,6 +14,7 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
 import com.intellij.openapi.ui.DialogWrapper;
 import com.intellij.openapi.ui.ValidationInfo;
+import git4idea.validators.GitRefNameValidator;
 import com.intellij.ui.CollectionComboBoxModel;
 import com.intellij.ui.ContextHelpLabel;
 import com.intellij.ui.components.JBCheckBox;
@@ -403,6 +404,9 @@ public class NameDialog extends DialogWrapper {
         String name = nameField.getText();
         if (name == null || name.trim().isEmpty()) {
             return new ValidationInfo("Branch name cannot be empty.", nameField);
+        }
+        if (!GitRefNameValidator.getInstance().checkInput(name.trim())) {
+            return new ValidationInfo("Invalid branch name. It must be a valid Git reference name and cannot start with '-'.", nameField);
         }
         return null;
     }
