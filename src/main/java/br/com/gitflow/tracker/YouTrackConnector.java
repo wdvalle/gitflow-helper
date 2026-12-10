@@ -16,17 +16,19 @@ public class YouTrackConnector extends IssueTrackerConnector {
 
     @Override
     public boolean startIssue(String issueId) {
-        return postRequest("/api/issues/" + issueId + "/executeCommand", "{\"query\":\"State In Progress\"}");
+        return postRequest("/api/issues/" + encodePathSegment(issueId) + "/executeCommand", "{\"query\":\"State In Progress\"}");
     }
 
     @Override
     public boolean assignIssue(String issueId, String userLogin) {
-        return postRequest("/api/issues/" + issueId + "/executeCommand", "{\"query\":\"Assignee " + userLogin + "\"}");
+        JsonObject body = new JsonObject();
+        body.addProperty("query", "Assignee " + userLogin);
+        return postRequest("/api/issues/" + encodePathSegment(issueId) + "/executeCommand", gson.toJson(body));
     }
 
     @Override
     public boolean closeIssue(String issueNumber, String issueId) {
-        return postRequest("/api/issues/" + issueId + "/executeCommand", "{\"query\":\"State Fixed\"}");
+        return postRequest("/api/issues/" + encodePathSegment(issueId) + "/executeCommand", "{\"query\":\"State Fixed\"}");
     }
 
     @Override
@@ -34,7 +36,7 @@ public class YouTrackConnector extends IssueTrackerConnector {
         try {
             String fields = "?fields=idReadable,summary,description,created,customFields(name,value(name,login))";
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/api/issues/" + issueId + fields))
+                    .uri(URI.create(this.baseUrl + "/api/issues/" + encodePathSegment(issueId) + fields))
                     .header("Authorization", "Bearer " + this.token)
                     .GET()
                     .build();

@@ -1,5 +1,6 @@
 package br.com.gitflow.tracker;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -19,25 +20,29 @@ public class GitHubConnector extends IssueTrackerConnector {
 
     @Override
     public boolean startIssue(String issueId) {
-        return patchRequest("/repos/" + repo + "/issues/" + issueId, "{\"labels\":[\"in-progress\"]}");
+        return patchRequest("/repos/" + repo + "/issues/" + encodePathSegment(issueId), "{\"labels\":[\"in-progress\"]}");
     }
 
     @Override
     public boolean assignIssue(String issueId, String assignee) {
-        return patchRequest("/repos/" + repo + "/issues/" + issueId, "{\"assignees\":[\"" + assignee + "\"]}");
+        JsonArray assignees = new JsonArray();
+        assignees.add(assignee);
+        JsonObject body = new JsonObject();
+        body.add("assignees", assignees);
+        return patchRequest("/repos/" + repo + "/issues/" + encodePathSegment(issueId), gson.toJson(body));
     }
 
     @Override
     public boolean closeIssue(String issueNumber, String issueId) {
-        deleteRequest("/repos/" + repo + "/issues/" + issueNumber + "/labels/in-progress");
-        return patchRequest("/repos/" + repo + "/issues/" + issueNumber, "{\"state\":\"closed\"}");
+        deleteRequest("/repos/" + repo + "/issues/" + encodePathSegment(issueNumber) + "/labels/in-progress");
+        return patchRequest("/repos/" + repo + "/issues/" + encodePathSegment(issueNumber), "{\"state\":\"closed\"}");
     }
 
     @Override
     public IssueResponse getIssue(String issueId) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/repos/" + repo + "/issues/" + issueId))
+                    .uri(URI.create(this.baseUrl + "/repos/" + repo + "/issues/" + encodePathSegment(issueId)))
                     .header("Authorization", "Bearer " + this.token)
                     .header("Accept", "application/vnd.github+json")
                     .GET()

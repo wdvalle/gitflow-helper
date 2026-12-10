@@ -1,5 +1,6 @@
 package br.com.gitflow.tracker;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -21,26 +22,30 @@ public class GitLabConnector extends IssueTrackerConnector {
 
     @Override
     public boolean startIssue(String issueId) {
-        return putRequest("/api/v4/projects/" + projectId + "/issues/" + issueId, "{\"add_labels\":\"Doing\"}");
+        return putRequest("/api/v4/projects/" + projectId + "/issues/" + encodePathSegment(issueId), "{\"add_labels\":\"Doing\"}");
     }
 
     @Override
     public boolean assignIssue(String issueId, String username) {
         String userId = getUserId(username);
-        if (userId == null) return false;
-        return putRequest("/api/v4/projects/" + projectId + "/issues/" + issueId, "{\"assignee_ids\":[" + userId + "]}");
+        if (userId == null || !userId.matches("\\d+")) return false;
+        JsonArray ids = new JsonArray();
+        ids.add(Long.parseLong(userId));
+        JsonObject body = new JsonObject();
+        body.add("assignee_ids", ids);
+        return putRequest("/api/v4/projects/" + projectId + "/issues/" + encodePathSegment(issueId), gson.toJson(body));
     }
 
     @Override
     public boolean closeIssue(String issueNumber, String issueId) {
-        return putRequest("/api/v4/projects/" + projectId + "/issues/" + issueNumber, "{\"state_event\":\"close\", \"remove_labels\":\"Doing\"}");
+        return putRequest("/api/v4/projects/" + projectId + "/issues/" + encodePathSegment(issueNumber), "{\"state_event\":\"close\", \"remove_labels\":\"Doing\"}");
     }
 
     @Override
     public String getUserId(String username) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/api/v4/users?username=" + username))
+                    .uri(URI.create(this.baseUrl + "/api/v4/users?username=" + encodePathSegment(username)))
                     .header("PRIVATE-TOKEN", this.token)
                     .GET()
                     .build();
@@ -61,7 +66,7 @@ public class GitLabConnector extends IssueTrackerConnector {
     public IssueResponse getIssue(String issueId) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/api/v4/projects/" + projectId + "/issues/" + issueId))
+                    .uri(URI.create(this.baseUrl + "/api/v4/projects/" + projectId + "/issues/" + encodePathSegment(issueId)))
                     .header("PRIVATE-TOKEN", this.token)
                     .GET()
                     .build();
