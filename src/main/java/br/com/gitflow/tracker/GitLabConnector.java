@@ -5,7 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.intellij.tasks.Task;
-import com.intellij.tasks.impl.LocalTaskImpl;
+import com.intellij.tasks.TaskRepository;
+import com.intellij.tasks.gitlab.GitlabRepository;
+import com.intellij.tasks.gitlab.model.GitlabProject;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -20,9 +22,17 @@ public class GitLabConnector extends IssueTrackerConnector {
         this.projectId = projectId;
     }
 
+    String getProjectId() {
+        return projectId;
+    }
+
+    private String encodedProjectId() {
+        return encodePathSegment(this.projectId);
+    }
+
     @Override
     public boolean startIssue(String issueId) {
-        return putRequest("/api/v4/projects/" + projectId + "/issues/" + encodePathSegment(issueId), "{\"add_labels\":\"Doing\"}");
+        return putRequest("/api/v4/projects/" + encodedProjectId() + "/issues/" + encodePathSegment(issueId), "{\"add_labels\":\"Doing\"}");
     }
 
     @Override
@@ -33,12 +43,12 @@ public class GitLabConnector extends IssueTrackerConnector {
         ids.add(Long.parseLong(userId));
         JsonObject body = new JsonObject();
         body.add("assignee_ids", ids);
-        return putRequest("/api/v4/projects/" + projectId + "/issues/" + encodePathSegment(issueId), gson.toJson(body));
+        return putRequest("/api/v4/projects/" + encodedProjectId() + "/issues/" + encodePathSegment(issueId), gson.toJson(body));
     }
 
     @Override
     public boolean closeIssue(String issueNumber, String issueId) {
-        return putRequest("/api/v4/projects/" + projectId + "/issues/" + encodePathSegment(issueNumber), "{\"state_event\":\"close\", \"remove_labels\":\"Doing\"}");
+        return putRequest("/api/v4/projects/" + encodedProjectId() + "/issues/" + encodePathSegment(issueNumber), "{\"state_event\":\"close\", \"remove_labels\":\"Doing\"}");
     }
 
     @Override
@@ -66,7 +76,7 @@ public class GitLabConnector extends IssueTrackerConnector {
     public IssueResponse getIssue(String issueId) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/api/v4/projects/" + projectId + "/issues/" + encodePathSegment(issueId)))
+                    .uri(URI.create(this.baseUrl + "/api/v4/projects/" + encodedProjectId() + "/issues/" + encodePathSegment(issueId)))
                     .header("PRIVATE-TOKEN", this.token)
                     .GET()
                     .build();
@@ -109,68 +119,138 @@ public class GitLabConnector extends IssueTrackerConnector {
     }
 
     public static String extractGitLabProjectId(Task task) {
+        return extractGitLabProjectId(task, task != null ? task.getRepository() : null);
+    }
+
+    public static String extractGitLabProjectId(Task task, TaskRepository repository) {
+        if (task == null) return "";
         try {
-            // 1. Try to get the project ID via reflection (myIssue field of GitlabTask)
-            if (task instanceof LocalTaskImpl) {
-                Task theTask = task.getRepository().getIssues(task.getId(), 0, 1, false)[0];
-                Object myIssue = getFieldValue(theTask, "myIssue");
-                Object projectId = getFieldValue(myIssue, "projectId");
-                if (projectId != null) return projectId.toString();
-            }
-            Object myIssue = getFieldValue(task, "myIssue");
-            if (myIssue != null) {
-                Object projectId = getFieldValue(myIssue, "projectId");
-                if (projectId == null) projectId = getFieldValue(myIssue, "project_id");
-                if (projectId != null) return projectId.toString();
-            }
-
+            TaskRepository effectiveRepo = repository != null ? repository : task.getRepository();
             String taskUrl = task.getIssueUrl();
-            if (taskUrl == null) return "";
 
-            // 2. Fallback: Extraction via issue URL
-            // Example url: https://gitlab.com/my-group/my-project/-/issues/123
-            URI uri = new URI(taskUrl);
-            String path = uri.getPath();
-
-            // We remove the final part related to issues to get only the namespace
-            if (path.contains("/-/issues/")) {
-                path = path.substring(0, path.indexOf("/-/issues/"));
-            } else if (path.contains("/issues/")) {
-                path = path.substring(0, path.indexOf("/issues/"));
+            // 1. Official GitlabRepository API: use currentProject numeric ID when it unambiguously matches
+            GitlabProject currentProject = null;
+            if (effectiveRepo instanceof GitlabRepository gitlabRepo) {
+                currentProject = gitlabRepo.getCurrentProject();
+                if (isConcreteProject(currentProject)) {
+                    String projectWebUrl = currentProject.getWebUrl();
+                    if (taskUrl == null || taskUrl.isBlank() || matchesProjectWebUrl(taskUrl, projectWebUrl)) {
+                        return String.valueOf(currentProject.getId());
+                    }
+                }
             }
 
-            if (path.startsWith("/")) {
-                path = path.substring(1);
+            // 2. Extract "namespace/project" from the issue URL (encoded automatically in API requests)
+            String pathFromUrl = extractProjectPathFromUrl(taskUrl, effectiveRepo != null ? effectiveRepo.getUrl() : null);
+            if (!pathFromUrl.isEmpty()) {
+                return pathFromUrl;
             }
 
-            // GitLab accepts the encoded "Namespace/Project" instead of the numeric ID!
-            return path;
+            // 3. Fallback to GitlabRepository metadata when the issue URL is missing or non-standard
+            if (effectiveRepo instanceof GitlabRepository gitlabRepo) {
+                if (isConcreteProject(currentProject)) {
+                    return String.valueOf(currentProject.getId());
+                }
+                List<GitlabProject> projects = gitlabRepo.getProjects();
+                String byUrl = findProjectIdByUrl(projects, taskUrl);
+                if (byUrl != null) {
+                    return byUrl;
+                }
+                String byName = findProjectIdByName(projects, task.getProject());
+                if (byName != null) {
+                    return byName;
+                }
+            }
+
+            return "";
         } catch (Exception e) {
             return "";
         }
     }
 
-    private static Object getFieldValue(Object obj, String fieldName) {
-        if (obj == null) return null;
-        try {
-            java.lang.reflect.Field field = findField(obj.getClass(), fieldName);
-            if (field != null) {
-                field.setAccessible(true);
-                return field.get(obj);
-            }
-        } catch (Exception ignored) {}
-        return null;
+    private static boolean isConcreteProject(GitlabProject project) {
+        return project != null
+                && project != GitlabRepository.UNSPECIFIED_PROJECT
+                && project.getId() > 0;
     }
 
-    private static java.lang.reflect.Field findField(Class<?> clazz, String fieldName) {
-        Class<?> current = clazz;
-        while (current != null && current != Object.class) {
-            try {
-                return current.getDeclaredField(fieldName);
-            } catch (NoSuchFieldException e) {
-                current = current.getSuperclass();
+    private static boolean matchesProjectWebUrl(String issueUrl, String projectWebUrl) {
+        if (issueUrl == null || projectWebUrl == null || projectWebUrl.isBlank()) {
+            return false;
+        }
+        String normalizedProjectUrl = stripTrailingSlashes(projectWebUrl);
+        return issueUrl.startsWith(normalizedProjectUrl + "/");
+    }
+
+    private static String findProjectIdByUrl(List<GitlabProject> projects, String issueUrl) {
+        if (projects == null || issueUrl == null || issueUrl.isBlank()) {
+            return null;
+        }
+        for (GitlabProject project : projects) {
+            if (isConcreteProject(project) && matchesProjectWebUrl(issueUrl, project.getWebUrl())) {
+                return String.valueOf(project.getId());
             }
         }
         return null;
+    }
+
+    private static String findProjectIdByName(List<GitlabProject> projects, String projectName) {
+        if (projects == null || projectName == null || projectName.isBlank()) {
+            return null;
+        }
+        String matchedId = null;
+        for (GitlabProject project : projects) {
+            if (isConcreteProject(project) && projectName.equals(project.getName())) {
+                if (matchedId != null) {
+                    return null; // ambiguous name across multiple groups
+                }
+                matchedId = String.valueOf(project.getId());
+            }
+        }
+        return matchedId;
+    }
+
+    static String extractProjectPathFromUrl(String issueUrl, String serverUrl) {
+        if (issueUrl == null || issueUrl.isBlank()) return "";
+        try {
+            URI issueUri = new URI(issueUrl);
+            String path = issueUri.getPath();
+            if (path == null || path.isBlank()) return "";
+
+            // Strip optional sub-path prefix for self-hosted GitLab instances (e.g., https://host/gitlab)
+            if (serverUrl != null && !serverUrl.isBlank()) {
+                try {
+                    String basePath = stripTrailingSlashes(new URI(serverUrl).getPath());
+                    if (!basePath.isEmpty() && path.startsWith(basePath + "/")) {
+                        path = path.substring(basePath.length());
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+
+            if (path.contains("/-/issues/")) {
+                path = path.substring(0, path.indexOf("/-/issues/"));
+            } else if (path.contains("/issues/")) {
+                path = path.substring(0, path.indexOf("/issues/"));
+            } else {
+                return "";
+            }
+
+            while (path.startsWith("/")) {
+                path = path.substring(1);
+            }
+            return stripTrailingSlashes(path);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String stripTrailingSlashes(String value) {
+        if (value == null) return "";
+        int end = value.length();
+        while (end > 0 && value.charAt(end - 1) == '/') {
+            end--;
+        }
+        return value.substring(0, end);
     }
 }

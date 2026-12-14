@@ -1,9 +1,12 @@
 package br.com.gitflow.tracker;
 
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.tasks.Task;
 import com.intellij.tasks.TaskManager;
 import com.intellij.tasks.TaskRepository;
+import com.intellij.tasks.impl.BaseRepository;
+import com.intellij.tasks.redmine.RedmineRepository;
 
 import java.util.Optional;
 
@@ -15,41 +18,65 @@ public class TrackerFactory {
 
         for (TaskRepository repository : repositories) {
             if (isTaskFromRepository(task, repository)) {
-                String url = repository.getUrl();
-                String token = extractField(repository, "myPassword", "password");
-                String username = extractField(repository, "myUsername", "username");
-
-                String typeName = repository.getRepositoryType().getName();
-
-                try {
-                    if (typeName.equalsIgnoreCase("GitLab")) {
-                        // In IntelliJ's GitLab, the URL usually points to the root.
-                        // The project ID may be embedded or need to be extracted from the task URL.
-                        String projectId = GitLabConnector.extractGitLabProjectId(task);
-                        return Optional.of(new GitLabConnector(url, projectId, token));
-                        
-                    } else if (typeName.equalsIgnoreCase("GitHub")) {
-                        // We need to convert the repository URL (e.g., https://github.com/owner/repo) 
-                        // to the "owner/repo" format
-                        String repoName = GitHubConnector.extractGitHubRepo(task.getIssueUrl());
-                        return Optional.of(new GitHubConnector(repoName, token));
-                        
-                    } else if (typeName.equalsIgnoreCase("Redmine")) {
-                        return Optional.of(new RedmineConnector(url, username, token));
-                        
-                    } else if (typeName.equalsIgnoreCase("Jira")) {
-                        // Jira requires email (username) + token
-                        return Optional.of(new JiraConnector(url, username, token));
-                        
-                    } else if (typeName.equalsIgnoreCase("YouTrack")) {
-                        return Optional.of(new YouTrackConnector(url, token));
-                    }
-                } catch (Exception e) {
-                    // Silent log or specific plugin handling if extraction fails
-                    return Optional.empty();
+                Optional<IssueTrackerConnector> connector = createConnector(repository, task);
+                if (connector.isPresent()) {
+                    return connector;
                 }
             }
         }
+        return Optional.empty();
+    }
+
+    static Optional<IssueTrackerConnector> createConnector(TaskRepository repository, Task task) {
+        if (repository == null || task == null || repository.getRepositoryType() == null) {
+            return Optional.empty();
+        }
+
+        String url = repository.getUrl();
+        String username = "";
+        String token = "";
+        if (repository instanceof BaseRepository baseRepo) {
+            username = StringUtil.notNullize(baseRepo.getUsername());
+            token = StringUtil.notNullize(baseRepo.getPassword());
+        }
+
+        String typeName = repository.getRepositoryType().getName();
+        if (typeName == null) {
+            return Optional.empty();
+        }
+
+        try {
+            if (typeName.equalsIgnoreCase("GitLab")) {
+                // In IntelliJ's GitLab, the URL usually points to the root.
+                // The project ID may be embedded or need to be extracted from the task URL.
+                String projectId = GitLabConnector.extractGitLabProjectId(task, repository);
+                return Optional.of(new GitLabConnector(url, projectId, token));
+
+            } else if (typeName.equalsIgnoreCase("GitHub")) {
+                // We need to convert the repository URL (e.g., https://github.com/owner/repo)
+                // to the "owner/repo" format
+                String repoName = GitHubConnector.extractGitHubRepo(task.getIssueUrl());
+                return Optional.of(new GitHubConnector(repoName, token));
+
+            } else if (typeName.equalsIgnoreCase("Redmine")) {
+                if (repository instanceof RedmineRepository redmineRepo && !redmineRepo.isUseHttpAuthentication()) {
+                    String apiKey = StringUtil.notNullize(redmineRepo.getAPIKey());
+                    return Optional.of(RedmineConnector.withApiKey(url, apiKey));
+                }
+                return Optional.of(new RedmineConnector(url, username, token));
+
+            } else if (typeName.equalsIgnoreCase("Jira")) {
+                // Jira requires email (username) + token
+                return Optional.of(new JiraConnector(url, username, token));
+
+            } else if (typeName.equalsIgnoreCase("YouTrack")) {
+                return Optional.of(new YouTrackConnector(url, token));
+            }
+        } catch (Exception e) {
+            // Silent log or specific plugin handling if extraction fails
+            return Optional.empty();
+        }
+
         return Optional.empty();
     }
 
@@ -63,31 +90,5 @@ public class TrackerFactory {
         String normalizedRepoUrl = repoUrl.endsWith("/") ? repoUrl.substring(0, repoUrl.length() - 1) : repoUrl;
 
         return normalizedIssueUrl.startsWith(normalizedRepoUrl);
-    }
-
-    private static String extractField(TaskRepository repository, String primaryField, String fallbackField) {
-        try {
-            java.lang.reflect.Field field = findField(repository.getClass(), primaryField);
-            if (field == null) field = findField(repository.getClass(), fallbackField);
-
-            if (field != null) {
-                field.setAccessible(true);
-                Object value = field.get(repository);
-                if (value != null) return value.toString();
-            }
-        } catch (Exception ignored) {}
-        return "";
-    }
-
-    private static java.lang.reflect.Field findField(Class<?> clazz, String fieldName) {
-        Class<?> current = clazz;
-        while (current != null && current != Object.class) {
-            try {
-                return current.getDeclaredField(fieldName);
-            } catch (NoSuchFieldException e) {
-                current = current.getSuperclass();
-            }
-        }
-        return null;
     }
 }

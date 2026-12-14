@@ -5,18 +5,33 @@ import com.google.gson.JsonParser;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 
 public class RedmineConnector extends IssueTrackerConnector {
-    private String username;
-    private String password;
+    private final String username;
+    private final String password;
 
     public RedmineConnector(String baseUrl, String username, String password) {
         super(baseUrl, null); // Pass null for token, as we're not using it for basic auth
         this.username = username;
         this.password = password;
+    }
+
+    public RedmineConnector(String baseUrl, String apiKey) {
+        super(baseUrl, apiKey);
+        this.username = null;
+        this.password = null;
+    }
+
+    public static RedmineConnector withApiKey(String baseUrl, String apiKey) {
+        return new RedmineConnector(baseUrl, apiKey);
+    }
+
+    boolean isUsingApiKey() {
+        return this.token != null && !this.token.isBlank();
     }
 
     @Override
@@ -27,9 +42,8 @@ public class RedmineConnector extends IssueTrackerConnector {
     @Override
     public String getUserId(String username) {
         try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/users.json?name=" + encodePathSegment(username)))
-                    .header("Authorization", getBasicAuthHeader())
+            HttpRequest request = applyAuth(HttpRequest.newBuilder()
+                    .uri(URI.create(this.baseUrl + "/users.json?name=" + encodePathSegment(username))))
                     .GET()
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -79,9 +93,8 @@ public class RedmineConnector extends IssueTrackerConnector {
     @Override
     public IssueResponse getIssue(String issueId) {
         try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + "/issues/" + encodePathSegment(issueId) + ".json"))
-                    .header("Authorization", getBasicAuthHeader())
+            HttpRequest request = applyAuth(HttpRequest.newBuilder()
+                    .uri(URI.create(this.baseUrl + "/issues/" + encodePathSegment(issueId) + ".json")))
                     .GET()
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -109,9 +122,8 @@ public class RedmineConnector extends IssueTrackerConnector {
 
     private boolean putRequest(String path, String jsonBody) {
         try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(this.baseUrl + path))
-                    .header("Authorization", getBasicAuthHeader())
+            HttpRequest request = applyAuth(HttpRequest.newBuilder()
+                    .uri(URI.create(this.baseUrl + path)))
                     .header("Content-Type", "application/json")
                     .PUT(HttpRequest.BodyPublishers.ofString(jsonBody))
                     .build();
@@ -123,8 +135,17 @@ public class RedmineConnector extends IssueTrackerConnector {
         }
     }
 
+    private HttpRequest.Builder applyAuth(HttpRequest.Builder builder) {
+        if (isUsingApiKey()) {
+            return builder.header("X-Redmine-API-Key", this.token);
+        }
+        return builder.header("Authorization", getBasicAuthHeader());
+    }
+
     private String getBasicAuthHeader() {
-        String credentials = this.username + ":" + this.password;
-        return "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes());
+        String user = this.username != null ? this.username : "";
+        String pass = this.password != null ? this.password : "";
+        String credentials = user + ":" + pass;
+        return "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
     }
 }

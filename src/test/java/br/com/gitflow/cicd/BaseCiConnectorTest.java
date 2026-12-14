@@ -61,6 +61,15 @@ public class BaseCiConnectorTest {
     }
 
     @Test
+    public void testIsPlainHttpUrl() {
+        assertTrue(BaseCiConnector.isPlainHttpUrl("http://jenkins.example.com/job/test"));
+        assertTrue(BaseCiConnector.isPlainHttpUrl("  HTTP://jenkins.example.com"));
+        assertFalse(BaseCiConnector.isPlainHttpUrl("https://jenkins.example.com/job/test"));
+        assertFalse(BaseCiConnector.isPlainHttpUrl(null));
+        assertFalse(BaseCiConnector.isPlainHttpUrl(""));
+    }
+
+    @Test
     public void testNormalizeBaseUrl() {
         assertEquals("http://jenkins.example.com/job/my-job",
                 BaseCiConnector.normalizeBaseUrl("http://jenkins.example.com/job/my-job/"));

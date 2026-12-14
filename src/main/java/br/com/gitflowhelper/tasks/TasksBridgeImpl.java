@@ -1,6 +1,7 @@
 package br.com.gitflowhelper.tasks;
 
 import br.com.gitflow.tracker.GFTask;
+import br.com.gitflow.tracker.IssueResponse;
 import br.com.gitflow.tracker.IssueTrackerConnector;
 import br.com.gitflow.tracker.TrackerFactory;
 import br.com.gitflowhelper.events.GitFlowTaskListener;
@@ -78,6 +79,41 @@ public class TasksBridgeImpl implements TasksBridge {
             return activeTask.getPresentableName();
         }
         return null;
+    }
+
+    @Override
+    public String getActiveTaskId(Project project) {
+        try {
+            LocalTask activeTask = TaskManager.getManager(project).getActiveTask();
+            if (activeTask != null && !activeTask.isDefault()) {
+                return activeTask.getId();
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    @Override
+    public void enrichTaskDetails(Project project, GFTask task) {
+        if (task == null || task.getTask() == null || !task.getAssignees().isEmpty()) {
+            return;
+        }
+        try {
+            Optional<IssueTrackerConnector> connectorOpt = TrackerFactory.getConnector(project, task.getTask());
+            connectorOpt.ifPresent(connector -> {
+                String issueId = task.getLocalId();
+                if (issueId == null || issueId.isEmpty()) {
+                    issueId = task.getId();
+                }
+                if (issueId != null && !issueId.isEmpty()) {
+                    IssueResponse issue = connector.getIssue(issueId);
+                    if (issue != null) {
+                        task.setAssignees(issue.getAssigneesAsString());
+                    }
+                }
+            });
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
