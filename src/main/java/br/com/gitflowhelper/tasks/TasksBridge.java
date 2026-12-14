@@ -64,6 +64,20 @@ public interface TasksBridge {
     boolean hasConfiguredServers(Project project);
 
     /**
+     * Returns the ID of the currently active non-default task, or {@code null} when none is active.
+     */
+    default String getActiveTaskId(Project project) {
+        return null;
+    }
+
+    /**
+     * Enriches a {@link GFTask} with remote tracker details (such as assignees) when missing.
+     * Must be called from a background thread (never on EDT).
+     */
+    default void enrichTaskDetails(Project project, GFTask task) {
+    }
+
+    /**
      * Returns all available tasks (open issues) from the configured task servers.
      * Returns an empty list when there are no configured servers or an error occurs.
      */

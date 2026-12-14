@@ -21,8 +21,8 @@ public class TaskFormatter {
 
         // Task header (ID + Summary) highlighted
         sb.append("<h2 style='margin-top: 0; margin-bottom: 8px; font-weight: normal;'>");
-        sb.append("<b>").append(task.getPresentableId()).append("</b> &mdash; ");
-        sb.append(task.getSummary());
+        sb.append("<b>").append(SafeHtml.escape(task.getPresentableId())).append("</b> &mdash; ");
+        sb.append(SafeHtml.escape(task.getSummary()));
         sb.append("</h2>");
 
         // Subtle separator line
@@ -52,17 +52,18 @@ public class TaskFormatter {
                 }
             });
         }
-        appendToTable(sb, "Assignees", gfTask.getAssignees());
-        appendToTable(sb, "State", gfTask.getState());
+        appendToTable(sb, "Assignees", SafeHtml.escape(gfTask.getAssignees()));
+        appendToTable(sb, "State", SafeHtml.escape(gfTask.getState()));
         appendToTable(sb, "Description", gfTask.getDescriptionAsHtml());
 
-        if (gfTask.getIssueUrl() != null) {
+        if (SafeHtml.isWebUrl(gfTask.getIssueUrl())) {
             appendLinkToTable(sb, "URL", gfTask.getIssueUrl());
         }
     }
 
     private void appendLinkToTable(StringBuilder sb, String label, String value) {
-        String link = "<a href=\""+value+"\">"+value+"</a>";
+        String escaped = SafeHtml.escape(value);
+        String link = "<a href=\"" + escaped + "\">" + escaped + "</a>";
         appendToTable(sb, label, link);
     }
 

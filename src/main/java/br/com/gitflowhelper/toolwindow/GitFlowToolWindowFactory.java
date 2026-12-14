@@ -72,7 +72,8 @@ public class GitFlowToolWindowFactory implements ToolWindowFactory {
 
         // Issues tab
         TasksToolWindowPanel tasksPanel = new TasksToolWindowPanel(project);
-        Content tasksContent = contentFactory.createContent(tasksPanel, "Issues", false);
+        Content tasksContent = contentFactory.createContent(
+                createIssuesContent(project, tasksPanel), "Issues", false);
         tasksContent.setDisposer(tasksPanel);
         toolWindow.getContentManager().addContent(tasksContent);
         tasksPanel.setOnNewContent(() -> notifyNewContent(toolWindow, tasksContent, "Issues"));
@@ -530,8 +531,12 @@ public class GitFlowToolWindowFactory implements ToolWindowFactory {
     }
 
     // -----------------------------------------------------------------------
-    // CI/CD tab content
+    // Issues & CI/CD tab content
     // -----------------------------------------------------------------------
+
+    private JComponent createIssuesContent(Project project, TasksToolWindowPanel tasksPanel) {
+        return tasksPanel;
+    }
 
     private JComponent createCIContent(Project project, CIDataToolWindowPanel ciDataPanel) {
         return ciDataPanel;

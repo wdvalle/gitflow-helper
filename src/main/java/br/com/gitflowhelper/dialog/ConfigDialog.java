@@ -38,6 +38,9 @@ import java.util.List;
  */
 public class ConfigDialog extends DialogWrapper {
 
+    static final String HTTP_CREDENTIALS_WARNING =
+            "This URL uses http://. The token will be sent unencrypted. Use https:// if possible.";
+
     static final String HELP_TRIGGER_BUILD =
             "<html><i>The plugin itself will trigger the build on the CI/CD server upon feature finish.</i></html>";
     static final String HELP_WAIT_BUILD =
@@ -542,6 +545,15 @@ public class ConfigDialog extends DialogWrapper {
                     if (!BaseCiConnector.isValidHttpUrl(url)) {
                         return new ValidationInfo("CI/CD URL must start with http:// or https://", ciUrlField);
                     }
+                }
+            }
+            // Warn (without blocking) when a token would be sent over plain HTTP.
+            for (int i = 0; i < workingConfigs.length; i++) {
+                CiServerConfig cfg = workingConfigs[i];
+                String token = workingTokens != null && i < workingTokens.length ? workingTokens[i] : null;
+                if (cfg != null && BaseCiConnector.isPlainHttpUrl(cfg.getCiUrl())
+                        && token != null && !token.isEmpty()) {
+                    return new ValidationInfo(HTTP_CREDENTIALS_WARNING, ciUrlField).asWarning().withOKEnabled();
                 }
             }
         }

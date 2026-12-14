@@ -274,6 +274,11 @@
     <change-notes>
         <![CDATA[
             <ul>
+                <li><b>2.13.0</b></li>
+                <ul>
+                    <li><strong>Better security.</li>
+                    <li><strong>Better issues visualization.</li>
+                </ul>
                 <li><b>2.12.0</b></li>
                 <ul>
                     <li><strong>Some simple adjustments.</li>

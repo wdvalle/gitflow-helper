@@ -103,6 +103,14 @@ public abstract class BaseCiConnector implements CiConnector {
     }
 
     /**
+     * Checks whether the given URL uses plain (unencrypted) HTTP.
+     * Credentials sent to such a URL can be read by anyone on the network path.
+     */
+    public static boolean isPlainHttpUrl(@Nullable String url) {
+        return url != null && url.trim().toLowerCase().startsWith("http://");
+    }
+
+    /**
      * Strips trailing slashes from the given URL.
      */
     public static @NotNull String normalizeBaseUrl(@NotNull String url) {

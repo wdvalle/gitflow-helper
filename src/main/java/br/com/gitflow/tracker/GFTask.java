@@ -1,13 +1,27 @@
 package br.com.gitflow.tracker;
 
+import com.intellij.tasks.Comment;
 import com.intellij.tasks.Task;
+import com.intellij.tasks.TaskType;
+import com.intellij.tasks.jira.JiraTask;
+import com.intellij.tasks.jira.rest.JiraRestTask;
+import com.intellij.tasks.jira.rest.model.JiraIssue;
+import com.intellij.tasks.jira.rest.model.JiraIssueType;
 
 import javax.swing.*;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 
 public class GFTask {
+
+    /**
+     * Lightweight, Tasks-API-independent representation of a task comment.
+     */
+    public record GFComment(String author, Date date, String text) {
+    }
 
     private Task task;
     private String assignees;
@@ -16,9 +30,13 @@ public class GFTask {
     public GFTask(Task task) {
         this.task = task;
         if (task != null) {
-            Icon rawIcon = task.getIcon();
-            Icon unwrapped = unwrapDelegateIcon(rawIcon);
-            this.vendorIcon = unwrapped != null ? unwrapped : rawIcon;
+            if (isJira()) {
+                this.vendorIcon = JiraIssueTypeIconResolver.resolveIcon(getJiraIssueTypeName(), task.getType());
+            } else {
+                Icon rawIcon = task.getIcon();
+                Icon unwrapped = unwrapDelegateIcon(rawIcon);
+                this.vendorIcon = unwrapped != null ? unwrapped : rawIcon;
+            }
         }
     }
 
@@ -29,9 +47,13 @@ public class GFTask {
     public void setTask(Task task) {
         this.task = task;
         if (task != null && this.vendorIcon == null) {
-            Icon rawIcon = task.getIcon();
-            Icon unwrapped = unwrapDelegateIcon(rawIcon);
-            this.vendorIcon = unwrapped != null ? unwrapped : rawIcon;
+            if (isJira()) {
+                this.vendorIcon = JiraIssueTypeIconResolver.resolveIcon(getJiraIssueTypeName(), task.getType());
+            } else {
+                Icon rawIcon = task.getIcon();
+                Icon unwrapped = unwrapDelegateIcon(rawIcon);
+                this.vendorIcon = unwrapped != null ? unwrapped : rawIcon;
+            }
         }
     }
 
@@ -55,21 +77,105 @@ public class GFTask {
     }
 
     public String getPresentableId() {
-        return task.getPresentableId();
+        if (task == null) return "";
+        String id = task.getPresentableId();
+        return id != null ? id : "";
     }
 
     public String getSummary() {
-        return task.getSummary();
+        if (task == null) return "";
+        String summary = task.getSummary();
+        return summary != null ? summary : "";
+    }
+
+    public Date getUpdatedDate() {
+        return task != null ? task.getUpdated() : null;
+    }
+
+    public Date getCreatedDate() {
+        return task != null ? task.getCreated() : null;
+    }
+
+    public String getTaskTypeName() {
+        if (task == null) return "";
+        if (isJira()) {
+            String jiraType = getJiraIssueTypeName();
+            if (!jiraType.isEmpty()) {
+                return jiraType;
+            }
+        }
+        TaskType type = task.getType();
+        if (type == null || type == TaskType.OTHER) {
+            return "";
+        }
+        String raw = type.name().toLowerCase();
+        return Character.toUpperCase(raw.charAt(0)) + raw.substring(1);
+    }
+
+    /**
+     * Returns the exact Jira issue type name (e.g. "Bug", "Story", "Task", "Sub-task", "Epic")
+     * using the public {@link JiraRestTask} API when available.
+     */
+    public String getJiraIssueTypeName() {
+        if (task instanceof JiraRestTask jiraRestTask) {
+            try {
+                JiraIssue jiraIssue = jiraRestTask.getJiraIssue();
+                if (jiraIssue != null) {
+                    JiraIssueType issueType = jiraIssue.getIssueType();
+                    if (issueType != null && issueType.getName() != null) {
+                        return issueType.getName().trim();
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return "";
+    }
+
+    public String getTrackerName() {
+        if (task == null) return "";
+        try {
+            if (task.getRepository() != null && task.getRepository().getRepositoryType() != null) {
+                String name = task.getRepository().getRepositoryType().getName();
+                return name != null ? name : "";
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
+    public List<GFComment> getTaskComments() {
+        if (task == null) return Collections.emptyList();
+        try {
+            Comment[] comments = task.getComments();
+            if (comments == null || comments.length == 0) {
+                return Collections.emptyList();
+            }
+            List<GFComment> result = new ArrayList<>(comments.length);
+            for (Comment c : comments) {
+                if (c != null) {
+                    result.add(new GFComment(
+                            c.getAuthor() != null ? c.getAuthor() : "",
+                            c.getDate(),
+                            c.getText() != null ? c.getText() : ""
+                    ));
+                }
+            }
+            return result;
+        } catch (Exception ignored) {
+            return Collections.emptyList();
+        }
     }
 
     public Icon getIcon() {
         if (task != null) {
+            if (isJira()) {
+                Icon jiraIcon = JiraIssueTypeIconResolver.resolveIcon(getJiraIssueTypeName(), task.getType());
+                this.vendorIcon = jiraIcon;
+                return jiraIcon;
+            }
             Icon current = task.getIcon();
             if (current != null) {
-                // For Jira tasks, the icon is a DeferredIcon wrapping the real URL-based
-                // icon inside scaledDelegateIcon / delegateIcon fields. Extract and cache
-                // the innermost concrete icon so it is not lost when the deferred wrapper
-                // re-evaluates and produces an invalid result.
                 Icon unwrapped = unwrapDelegateIcon(current);
                 if (unwrapped != null) {
                     this.vendorIcon = unwrapped;
@@ -119,6 +225,9 @@ public class GFTask {
      */
     public boolean isJira() {
         if (task == null) return false;
+        if (task instanceof JiraTask) {
+            return true;
+        }
         try {
             if (task.getRepository() != null
                     && task.getRepository().getRepositoryType() != null
@@ -157,7 +266,7 @@ public class GFTask {
     }
 
     public String getDescriptionAsHtml() {
-        return getDescription().replace("\n", "<br>");
+        return br.com.gitflowhelper.util.SafeHtml.escapeMultiline(getDescription());
     }
 
     public void setAssignees(String assignees) {

@@ -3,9 +3,9 @@ package br.com.gitflowhelper.dialog;
 import br.com.gitflow.tracker.GFTask;
 import br.com.gitflowhelper.tasks.TasksBridge;
 import br.com.gitflowhelper.util.PluginUtils;
+import br.com.gitflowhelper.util.SafeHtml;
 import br.com.gitflowhelper.util.TaskFormatter;
 import com.intellij.icons.AllIcons;
-import com.intellij.ide.BrowserUtil;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.ComboBox;
@@ -85,7 +85,7 @@ public class ShowTasksDialog extends DialogWrapper {
         taskDescriptionPane.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
         taskDescriptionPane.addHyperlinkListener(e -> {
             if (HyperlinkEvent.EventType.ACTIVATED.equals(e.getEventType())) {
-                BrowserUtil.browse(e.getURL());
+                SafeHtml.browseIfWebUrl(e.getURL());
             }
         });
 
