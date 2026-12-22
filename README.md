@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://plugins.jetbrains.com/plugin/30207-git-flow-helper">
-    <img src="https://img.shields.io/badge/JetBrains%20Marketplace-v2.13.0-blue?logo=intellij-idea&style=flat-square" alt="JetBrains Marketplace">
+    <img src="https://img.shields.io/badge/JetBrains%20Marketplace-v2.14.0-blue?logo=intellij-idea&style=flat-square" alt="JetBrains Marketplace">
   </a>
   <a href="https://github.com/wdvalle/gitflow-helper">
     <img src="https://img.shields.io/badge/GitHub-wdvalle%2Fgitflow--helper-181717?logo=github&style=flat-square" alt="GitHub">
@@ -17,24 +17,6 @@
        alt="Buy Me a Coffee" 
        height="48">
 </a>
-
-> **WHAT'S NEW IN v2.8.0 / 2.9.0 / 2.10.0**  
-> • **CI/CD:** Graphical visualization of Jenkins pipeline execution (others coming soon).  
-> • **Proactive Divergence Indicator in Status Bar**: Real-time badge showing commits behind `develop` (`⬇ N`) with instant 1-click branch synchronization!  
-> • **Customizable Log Typography**: Select custom font family and font size directly in the Logs tool window.  
-> • **Repository Context in Logs & Flow**: Interactive repo selection in the Flow diagram panel and clear repo name prefix in execution logs.  
-> • **Optional Task Selection on Feature Start**: Create feature branches with or without binding to an issue tracker task.  
-> • **Safe Background Execution**: GitFlow menu is automatically disabled during background operations to prevent branch conflicts.  
-> • **New Interactive About Dialog**: Comprehensive built-in documentation guide (`UsageDialog`).  
-> • **CI/CD Config Dialog:** It's now possible to trigger build in Jenkins directly from the plugin.  
-
-> **OTHER IMPORTANT FEATURES**  
-> • **Extended Issue Tracker Integrations**: Full support for **Jira**, **GitHub**, **GitLab**, and **Redmine**!  
-> • **Dedicated 4-Tab Tool Window**: Dedicated views for **Logs**, **Issues** (rich task detail & actions), **Flow** (visual GitFlow branch graph), and **CI/CD** (Jenkins pipeline tracking)!  
-> • **Jenkins CI/CD Pipeline Monitoring**: Real-time build status tracking and progressive console log streaming.  
-> • **Comprehensive Safety Guardrails**: Pre-finish checks for uncommitted changes, unpushed commits, and divergence blocking, plus protected branch commit warnings for `main` and `develop`.  
-> • **Multi-Repository Workspace Support**: Independent configuration and execution across multi-repo projects.  
-
 
 ---
 
@@ -57,6 +39,7 @@ It executes all Git operations programmatically via asynchronous IntelliJ Platfo
   - Version tag prefix (e.g. `v`)
 - Multi-repository workspace support: easily enable, disable, and configure Git Flow per repository.
 - Safe configuration reset action to reconfigure branch conventions whenever needed.
+- Built-in interactive **About / Usage Guide** (`UsageDialog`) for quick in-IDE documentation.
 
 <p align="center">
   <img src="docs/assets/images/screens/01-start.png" alt="Start Menu" width="48%">
@@ -100,6 +83,8 @@ GitFlow Helper prevents broken states, untracked work loss, and accidental direc
    - Verifies whether local commits have been pushed upstream before finishing to avoid history divergence.
 4. **Divergence Blocker (`isBehind`)**:
    - Blocks branch finishing if the branch is behind `develop`. Developers are instructed to synchronize first to resolve any potential merge conflicts in their own branch.
+5. **Safe Background Execution**:
+   - Automatically disables the GitFlow menu while background Git operations are running to prevent concurrent branch conflicts.
 
 ---
 
@@ -135,7 +120,7 @@ Monitor every aspect of your Git workflow in a dedicated bottom Tool Window:
    - Color-coded branches: Main (Blue), Develop (Green), Features (Orange), Releases (Cyan), Hotfixes (Red).
    - Shows origin connection lines, active checkout markers, and per-repository selector.
 4. **CI/CD Tab**:
-   - Dedicated Continuous Integration monitoring.
+   - Dedicated Continuous Integration monitoring with graphical visualization of Jenkins pipeline execution (additional providers coming soon).
    - Live streaming of build console logs with color highlights.
    - Build status tracking and stop/clear controls.
 
@@ -155,6 +140,7 @@ Seamlessly connects to IntelliJ IDEA's **Task Management** subsystem (`com.intel
   - **Jira Software**
   - **Redmine**
 - **Automated Workflow**:
+  - Optional task selection on **Feature Start**: create feature branches with or without binding to an issue tracker task.
   - Automatically sanitizes issue keys and titles into clean branch names (e.g. `feature/PROJ-1234-add-oauth-login`).
   - Automatically assigns the issue to you and sets status to **In Progress** when starting work.
   - Quick action to open the active task directly in your default browser.
@@ -175,8 +161,8 @@ Seamlessly connects to IntelliJ IDEA's **Task Management** subsystem (`com.intel
 ### 🚀 CI/CD Pipeline Monitoring (Jenkins)
 Stay in your flow without switching back and forth to your browser:
 - Per-repository CI/CD server configuration.
-- Connects directly to **Jenkins** pipelines.
-- Automatically initiates build monitoring when pushing finished code.
+- Connects directly to **Jenkins** pipelines with graphical visualization of pipeline execution (other CI providers coming soon).
+- Trigger Jenkins builds directly from the plugin and automatically initiate build monitoring when pushing finished code.
 - Streams live console chunks progressively with smart ANSI color parsing.
 - Secure token storage backed by IntelliJ's `PasswordSafe`.
 

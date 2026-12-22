@@ -12,12 +12,14 @@ import br.com.gitflowhelper.settings.GitFlowSettingsService;
 import br.com.gitflowhelper.settings.RepoCiEntry;
 import br.com.gitflowhelper.toolwindow.CIDataToolWindowPanel;
 import br.com.gitflowhelper.util.ExceptionUtil;
+import br.com.gitflowhelper.util.GitLabMrOptionsFormatter;
 import br.com.gitflowhelper.util.NotificationUtil;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.Presentation;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.util.text.StringUtil;
 import com.intellij.openapi.vcs.VcsException;
 import com.intellij.openapi.vcs.changes.ChangeListManager;
@@ -135,56 +137,7 @@ public class FeatureFinishAction extends BaseAction {
 
                 setProgress(4, project);
 
-                // 2. Check for unpushed commits next
-                List<GitCommit> unpushedCommits = new ArrayList<>();
-                for (GitRepository repository : getRepositories(project)) {
-                    try {
-                        unpushedCommits.addAll(GitHistoryUtils.history(
-                                project, repository.getRoot(),
-                                REMOTE + "/" + branchName + ".." + branchName
-                        ));
-                    } catch (VcsException vcsEx) {
-                        // Remote tracking branch may not exist yet; check against develop
-                        try {
-                            unpushedCommits.addAll(GitHistoryUtils.history(
-                                    project, repository.getRoot(),
-                                    developBranch + ".." + branchName
-                            ));
-                        } catch (VcsException ignored) {
-                        }
-                    }
-                }
-
-                setProgress(5, project);
-
-                if (!unpushedCommits.isEmpty()) {
-                    AtomicBoolean userConfirmedPush = new AtomicBoolean(false);
-
-                    ApplicationManager.getApplication().invokeAndWait(() -> {
-                        UnpushedCommitsDialog unpushedDialog = new UnpushedCommitsDialog(project, branchName, unpushedCommits);
-                        if (unpushedDialog.showAndGet()) {
-                            userConfirmedPush.set(true);
-                        }
-                    });
-
-                    if (!userConfirmedPush.get()) {
-                        return; // Canceled -> abort operation
-                    }
-
-                    try {
-                        for (GitRepository repository : getRepositories(project)) {
-                            executor.execute(repository.getRoot(), GitCommand.PUSH, "-u", REMOTE, branchName);
-                            repository.update();
-                        }
-                    } catch (GitException ex) {
-                        NotificationUtil.showGitFlowErrorNotification(project, "Push Error", ex.getGitResult().getProcessMessage());
-                        return;
-                    }
-                }
-
-                setProgress(6, project);
-
-                // 3. Check if feature branch is behind develop (local and remote)
+                // 2. Check if feature branch is behind develop (local and remote)
                 Map<String, GitCommit> behindMap = new LinkedHashMap<>();
                 String featureCommits = "";
                 for (GitRepository repository : getRepositories(project)) {
@@ -199,7 +152,7 @@ public class FeatureFinishAction extends BaseAction {
                     } catch (VcsException ignored) {
                     }
 
-                    setProgress(7, project);
+                    setProgress(6, project);
 
                     try {
                         List<GitCommit> behindLocal = GitHistoryUtils.history(
@@ -245,6 +198,36 @@ public class FeatureFinishAction extends BaseAction {
 
                 if (finishConfirmed.get()) {
                     ActionChoiceDialog dialog = dialogRef.get();
+                    String selectedMode = dialog.getSelectedAction();
+
+                    // For INTEGRATE, preserve the unpushed-commits confirmation before merging
+                    if (ActionChoiceDialog.INTEGRATE.equals(selectedMode)) {
+                        List<GitCommit> unpushedCommits = collectUnpushedCommits(project, branchName, developBranch);
+                        if (!unpushedCommits.isEmpty()) {
+                            AtomicBoolean userConfirmedPush = new AtomicBoolean(false);
+                            ApplicationManager.getApplication().invokeAndWait(() -> {
+                                UnpushedCommitsDialog unpushedDialog = new UnpushedCommitsDialog(project, branchName, unpushedCommits);
+                                if (unpushedDialog.showAndGet()) {
+                                    userConfirmedPush.set(true);
+                                }
+                            });
+
+                            if (!userConfirmedPush.get()) {
+                                return; // Canceled -> abort operation
+                            }
+
+                            try {
+                                for (GitRepository repository : getRepositories(project)) {
+                                    executor.execute(repository.getRoot(), GitCommand.PUSH, "-u", REMOTE, branchName);
+                                    repository.update();
+                                }
+                            } catch (GitException ex) {
+                                NotificationUtil.showGitFlowErrorNotification(project, "Push Error", ex.getGitResult().getProcessMessage());
+                                return;
+                            }
+                        }
+                    }
+
                     String[] postAction = new String[1];
                     try {
                         featureFinish(
@@ -254,7 +237,7 @@ public class FeatureFinishAction extends BaseAction {
                                 dialog.getCommitMessage(),
                                 !dialog.getKeepLocalBranch(),
                                 !dialog.getKeepRemoteBranch(),
-                                dialog.getSelectedAction(),
+                                selectedMode,
                                 true,
                                 postAction,
                                 branchName);
@@ -274,6 +257,46 @@ public class FeatureFinishAction extends BaseAction {
                 setProgress(10, project);
             }
         });
+    }
+
+    private List<GitCommit> collectUnpushedCommits(Project project, String branchName, String developBranch) {
+        List<GitCommit> unpushedCommits = new ArrayList<>();
+        for (GitRepository repository : getRepositories(project)) {
+            try {
+                unpushedCommits.addAll(GitHistoryUtils.history(
+                        project, repository.getRoot(),
+                        REMOTE + "/" + branchName + ".." + branchName
+                ));
+            } catch (VcsException vcsEx) {
+                // Remote tracking branch may not exist yet; check against develop
+                try {
+                    unpushedCommits.addAll(GitHistoryUtils.history(
+                            project, repository.getRoot(),
+                            developBranch + ".." + branchName
+                    ));
+                } catch (VcsException ignored) {
+                }
+            }
+        }
+        return unpushedCommits;
+    }
+
+    /**
+     * Returns {@code true} when {@code origin/<featureBranch>} does not exist yet or
+     * has fewer commits than local {@code featureBranch}, meaning {@code git push} will
+     * transmit a ref update and GitLab push options without needing an empty commit.
+     */
+    private boolean hasCommitsToPushToRemote(Project project, GitRepository repository, String featureBranch) {
+        try {
+            List<GitCommit> unpushed = GitHistoryUtils.history(
+                    project, repository.getRoot(),
+                    REMOTE + "/" + featureBranch + ".." + featureBranch
+            );
+            return !unpushed.isEmpty();
+        } catch (VcsException remoteBranchMissing) {
+            // Remote branch does not exist yet -> push will create it and send push options
+            return true;
+        }
     }
 
     private boolean hasUncommittedChanges(GitRepository repository, Project project) {
@@ -446,24 +469,14 @@ public class FeatureFinishAction extends BaseAction {
                 // =========================
                 case ActionChoiceDialog.SELF_CREATE -> {
 
-                    // commit changes on feature branch
-                    results.add(
-                            executor.execute(
-                                    root,
-                                    GitCommand.COMMIT,
-                                    "--allow-empty",
-                                    "-m",
-                                    finalCommitMessage
-                            )
-                    );
-
                     setProgress(2, project);
 
-                    // push feature branch
+                    // push feature branch without creating an empty commit
                     results.add(
                             executor.execute(
                                     root,
                                     GitCommand.PUSH,
+                                    "-u",
                                     REMOTE,
                                     featureBranch
                             )
@@ -490,40 +503,70 @@ public class FeatureFinishAction extends BaseAction {
                 // =========================
                 case ActionChoiceDialog.AUTO_CREATE -> {
 
-                    String title = finalCommitMessage.substring(0, finalCommitMessage.indexOf("\n"));
-                    StringBuilder description = new StringBuilder();
-                    for (String line : finalCommitMessage.substring(finalCommitMessage.indexOf("\n")+1).split("\\R")) {
-                        description.append(line).append("<br/>");
-                    }
+                    List<String> pushOptionArgs = GitLabMrOptionsFormatter.buildPushOptions(baseBranch, finalCommitMessage);
+                    boolean needsPush = hasCommitsToPushToRemote(project, repository, featureBranch);
+                    boolean shouldPushWithMrOptions = true;
 
                     setProgress(2, project);
 
-                    // commit changes on feature branch
-                    results.add(
-                            executor.execute(
-                                    root,
-                                    GitCommand.COMMIT,
-                                    "--allow-empty",
-                                    "-m",
-                                    finalCommitMessage
-                            )
-                    );
+                    if (!needsPush) {
+                        // Branch is already 100% up-to-date on origin. Git does not transmit -o push
+                        // options when no ref changes. Never create an empty commit silently — ask first.
+                        AtomicBoolean allowEmptyCommit = new AtomicBoolean(false);
+                        ApplicationManager.getApplication().invokeAndWait(() -> {
+                            int choice = Messages.showYesNoDialog(
+                                    project,
+                                    "Branch '" + featureBranch + "' is already up-to-date on '" + REMOTE + "'.\n\n"
+                                            + "Git only transmits GitLab merge request push options when there is at least one new commit to push.\n"
+                                            + "Do you want to create an empty commit to trigger automatic merge request creation?\n\n"
+                                            + "Choose 'No' to keep your commit history clean and create the merge request manually in GitLab.",
+                                    "Branch Already Pushed",
+                                    "Create Empty Commit && Push",
+                                    "Skip Empty Commit",
+                                    Messages.getQuestionIcon()
+                            );
+                            allowEmptyCommit.set(choice == Messages.YES);
+                        });
+
+                        if (allowEmptyCommit.get()) {
+                            GitLabMrOptionsFormatter.MrMetadata mr = GitLabMrOptionsFormatter.parseMessage(finalCommitMessage);
+                            String emptyCommitMsg = !mr.title().isEmpty()
+                                    ? mr.title()
+                                    : "Trigger merge request for " + featureBranch;
+                            results.add(
+                                    executor.execute(
+                                            root,
+                                            GitCommand.COMMIT,
+                                            "--allow-empty",
+                                            "-m",
+                                            emptyCommitMsg
+                                    )
+                            );
+                        } else {
+                            shouldPushWithMrOptions = false;
+                        }
+                    }
 
                     setProgress(4, project);
 
-                    // push with GitLab MR options
-                    results.add(
-                            executor.execute(
-                                    root,
-                                    GitCommand.PUSH,
-                                    REMOTE,
-                                    featureBranch,
-                                    "-o", "merge_request.create",
-                                    "-o", "merge_request.target=" + baseBranch,
-                                    "-o", "merge_request.title=" + title,
-                                    "-o", "merge_request.description=" + description
-                            )
-                    );
+                    if (shouldPushWithMrOptions) {
+                        List<String> pushArgs = new ArrayList<>();
+                        pushArgs.add("-u");
+                        pushArgs.add(REMOTE);
+                        pushArgs.add(featureBranch);
+                        pushArgs.addAll(pushOptionArgs);
+
+                        results.add(
+                                executor.execute(
+                                        root,
+                                        GitCommand.PUSH,
+                                        pushArgs.toArray(new String[0])
+                                )
+                        );
+                        postAction[0] = "Feature branch '" + branchName + "' pushed and merge request created successfully.";
+                    } else {
+                        postAction[0] = "Feature branch '" + branchName + "' is already pushed with no empty commits added. You can create the merge request directly in GitLab.";
+                    }
 
                     setProgress(7, project);
 
@@ -535,8 +578,6 @@ public class FeatureFinishAction extends BaseAction {
                                     baseBranch
                             )
                     );
-
-                    postAction[0] = "Feature branch '" + branchName + "' pushed and merge request created successfully.";
                 }
             }
 
