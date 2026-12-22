@@ -89,17 +89,27 @@ public class ActionChoiceDialog extends DialogWrapper {
                 commitMessage.setText(defaultMsg);
             }
         });
-        actionComboBox.addActionListener(e -> {
-            if (!actionComboBox.getSelectedItem().equals(ActionChoiceDialog.INTEGRATE)) {
-                keepRemoteBranch.setSelected(true);
-                keepRemoteBranch.setEnabled(false);
-            } else {
-                keepRemoteBranch.setEnabled(true);
-            }
-        });
-
         JBLabel commitLabel = new JBLabel("Commit message:");
         commitLabel.setBorder(JBUI.Borders.emptyBottom(4));
+
+        actionComboBox.addActionListener(e -> {
+            Object selected = actionComboBox.getSelectedItem();
+            if (ActionChoiceDialog.INTEGRATE.equals(selected)) {
+                keepRemoteBranch.setEnabled(true);
+                commitLabel.setText("Commit message:");
+                commitMessage.setEnabled(true);
+            } else if (ActionChoiceDialog.AUTO_CREATE.equals(selected)) {
+                keepRemoteBranch.setSelected(true);
+                keepRemoteBranch.setEnabled(false);
+                commitLabel.setText("Merge request title (first line) and description:");
+                commitMessage.setEnabled(true);
+            } else {
+                keepRemoteBranch.setSelected(true);
+                keepRemoteBranch.setEnabled(false);
+                commitLabel.setText("Commit message (not used when creating PR/MR manually):");
+                commitMessage.setEnabled(false);
+            }
+        });
 
         JBScrollPane commitScroll = new JBScrollPane(commitMessage);
         commitScroll.setPreferredSize(new Dimension(460, 160));
